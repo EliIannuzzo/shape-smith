@@ -27,7 +27,8 @@ command's shortcut, and greys out commands that cannot run right now.
 - **File:** New, Open…, Open Recent, Import Shape… (**Ctrl+Shift+I**), Import
   Model (glTF, FBX)…, Save,
   Save As…, Export for Vintage Story…
-  (**Ctrl+E**), Export UV Map…, Shapes…, Asset Paths…, Preferences…
+  (**Ctrl+E**), Export UV Map…, Export OBJ (for texturing)…, Shapes…, Asset Paths…,
+  Preferences…
   (**Ctrl+,**).
 - **Edit:** Undo, Redo, Cut, Copy, Paste, Duplicate (**Ctrl+D**), Delete,
   Select All, Invert Selection (**Ctrl+I**), Rename (**F2**), Grid, Theme…,
@@ -386,6 +387,25 @@ drawn inside the face so neighbouring faces never overlap. You can also
 include each element's name, a direction letter, an arrow pointing to the
 edge that faces up on the model, and the texture underneath. **Separate files
 per layer** also writes the fills, borders and labels as their own PNGs.
+
+### Texturing in another tool (OBJ export)
+
+**File → Export OBJ (for texturing)…** writes the model as a Wavefront OBJ for
+painting in 3D Coat, Blender, Substance Painter or similar. Beside the `.obj`
+it writes a `.mtl` file and one PNG per texture (`<model>_<texture>.png`),
+the image each texture ID shows now.
+
+- The model is in its rest pose (no animation), in blocks (16 shape units to a
+  unit), Y up. Each element is its own object, named after it.
+- Each texture ID is a material. The UVs are the shape's own, so the painted
+  image lines up with the shape as it is.
+- Faces of zero size (the sides of a flat plane) and disabled faces are left
+  out. IK targets and poles are not exported.
+
+To bring the paint back, export the painted texture at the same size as the
+image ShapeSmith wrote, then link it to its texture ID in the **Textures** tab
+(**Link File…**). Don't change the UVs in the other tool: the shape keeps its
+own, so moved UVs would no longer match.
 
 ## Importing a glTF or FBX model
 

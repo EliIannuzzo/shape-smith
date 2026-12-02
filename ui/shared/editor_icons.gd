@@ -6,7 +6,7 @@ extends RefCounted
 const MENU_ICONS := {
 	"file.new": "note_add", "file.open": "folder_open", "Open Recent": "history", "file.import": "input",
 	"file.import_model": "deployed_code", "file.save": "save", "file.save_as": "save_as", "file.export": "ios_share",
-	"file.export_uv": "download", "file.references": "layers", "file.asset_paths": "folder_managed", "file.preferences": "settings",
+	"file.export_uv": "download", "file.export_obj": "deployed_code", "file.references": "layers", "file.asset_paths": "folder_managed", "file.preferences": "settings",
 	"edit.undo": "undo", "edit.redo": "redo", "edit.cut": "content_cut", "edit.copy": "content_copy", "edit.paste": "content_paste",
 	"edit.duplicate": "library_add", "edit.delete": "delete", "edit.select_all": "select_all", "edit.invert_selection": "flip_to_front",
 	"edit.rename": "edit", "edit.group": "create_new_folder", "edit.ungroup": "folder_off", "edit.lock": "lock", "Grid": "grid_on",

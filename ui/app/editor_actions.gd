@@ -26,6 +26,7 @@ static func register_all(app, registry) -> void:
 	registry.register("file.save_as", "Save As…", "File", app.save_as, KEY_MASK_CTRL | KEY_MASK_SHIFT | KEY_S, has_document, anywhere)
 	registry.register("file.export", "Export for Vintage Story…", "File", app.open_animation_export, KEY_MASK_CTRL | KEY_E, has_document, anywhere)
 	registry.register("file.export_uv", "Export UV Map…", "File", func(): app.texturing.uv_tools.open_export(), 0, func() -> bool: return has_document.call() and not app.viewport.texture_library.data.is_empty())
+	registry.register("file.export_obj", "Export OBJ...", "File", app.open_obj_export, 0, has_document)
 	registry.register("file.references", "Shapes…", "File", func(): app.context_panel.open(), 0, has_document)
 	registry.register("file.asset_paths", "Asset Paths…", "File", func(): app.configure_asset_paths())
 	registry.register("file.preferences", "Preferences…", "File", func(): app.open_preferences(), KEY_MASK_CTRL | KEY_COMMA, Callable(), anywhere)

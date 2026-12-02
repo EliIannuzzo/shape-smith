@@ -1,6 +1,6 @@
 extends Control
 
-enum FileAction { LOAD, ASSET_PATHS, SAVE, SAVE_AS, NEW, EXPORT, EXPORT_UV, REFERENCES, PREFERENCES, IMPORT, IMPORT_MODEL, RECENT = 50 }
+enum FileAction { LOAD, ASSET_PATHS, SAVE, SAVE_AS, NEW, EXPORT, EXPORT_UV, REFERENCES, PREFERENCES, IMPORT, IMPORT_MODEL, EXPORT_OBJ, RECENT = 50 }
 enum EditAction { GRID = 0, UNDO = 10, REDO = 11, SELECT_ALL = 12, DELETE = 13, CUT = 14, COPY = 15, PASTE = 16, DUPLICATE = 17, INVERT = 18, RENAME = 19, THEME = 20, GROUP_SELECTION = 21, UNGROUP = 22, LOCK = 23, PALETTE = 30 }
 enum AddAction { CUBE, ATTACHMENT_POINT, GROUP, BOUNDS_CUBE, AT_POINTER, CHILD, SIBLING }
 enum ViewAction { PERSPECTIVE = 0, ORTHOGRAPHIC = 1, FRAME_ALL = 2, RENDER_MODE = 3, FRAME_SELECTION = 4, ISOLATE = 5, HIDE_OTHERS = 6, SHOW_ALL = 7, LIGHTING = 8, POINT_LABELS = 9 }
@@ -38,6 +38,7 @@ const AddElements = preload("res://core/commands/add_elements.gd")
 const ViewportOverlay = preload("res://ui/viewport/viewport_overlay.gd")
 const WelcomePanel = preload("res://ui/app/welcome_panel.gd")
 const ImportShape = preload("res://ui/app/import_shape.gd")
+const ObjExport = preload("res://core/model/obj_export.gd")
 enum LeftTab { OUTLINER, ANIMATIONS, IK, POSES, ATTACHMENTS }
 ## The mode panel that shows each left tab.
 const LEFT_TAB_PANELS := {LeftTab.OUTLINER: "hierarchy", LeftTab.ANIMATIONS: "animation_list", LeftTab.IK: "ik_panel", LeftTab.POSES: "pose_panel", LeftTab.ATTACHMENTS: "attachment_panel"}
@@ -104,6 +105,7 @@ var context_models
 var context_panel
 var context_button: Button
 var guide_window: Window
+var obj_picker: FileDialog
 var unsaved_prompt: ConfirmationDialog
 var pending_document_action: Callable
 var attachment_points
@@ -1382,7 +1384,7 @@ func _build_menus() -> void:
 		["submenu", "Open Recent", recent_menu, FileAction.RECENT], ["file.import", FileAction.IMPORT],
 		["file.import_model", FileAction.IMPORT_MODEL], "-",
 		["file.save", FileAction.SAVE], ["file.save_as", FileAction.SAVE_AS], "-",
-		["file.export", FileAction.EXPORT], ["file.export_uv", FileAction.EXPORT_UV], "-",
+		["file.export", FileAction.EXPORT], ["file.export_uv", FileAction.EXPORT_UV], ["file.export_obj", FileAction.EXPORT_OBJ], "-",
 		["file.references", FileAction.REFERENCES], ["file.asset_paths", FileAction.ASSET_PATHS],
 		["file.preferences", FileAction.PREFERENCES]])
 	menu_builder.build(edit_menu, [["edit.undo", EditAction.UNDO], ["edit.redo", EditAction.REDO], "-",
@@ -1563,6 +1565,62 @@ func insert_key() -> void:
 
 
 ## Help → User Guide: the guide, read in the app.
+## File → Export OBJ…: asks where to write the model for texturing in
+## another tool. The dialog is made the first time it is needed.
+func open_obj_export() -> void:
+	if viewport.models.get_child_count() == 0:
+		return
+	if obj_picker == null:
+		obj_picker = FileDialog.new()
+		obj_picker.title = "Export OBJ"
+		obj_picker.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+		obj_picker.access = FileDialog.ACCESS_FILESYSTEM
+		obj_picker.filters = PackedStringArray(["*.obj ; Wavefront OBJ"])
+		obj_picker.file_selected.connect(func(path: String): export_obj(path))
+		add_child(obj_picker)
+		style_file_dialog(obj_picker)
+	var base := current_path.get_file().trim_suffix(WorkingDocument.SUFFIX).get_basename() if not current_path.is_empty() else "shape"
+	if not current_path.is_empty():
+		obj_picker.current_dir = ProjectSettings.globalize_path(current_path).get_base_dir()
+	obj_picker.current_file = base + ".obj"
+	obj_picker.popup_centered_ratio(FILE_DIALOG_SCREEN_RATIO)
+
+
+## Writes the model at `path` as OBJ, with an MTL file and one PNG per texture
+## beside it (named <model>_<texture>.png), in the rest pose. Paint over those
+## images, then link them back to the texture IDs in the Texture Manager.
+func export_obj(path: String) -> bool:
+	if viewport.models.get_child_count() == 0:
+		return false
+	history.flush_pending.emit()
+	var destination := path if path.get_extension().to_lower() == "obj" else path + ".obj"
+	var folder := destination.get_base_dir()
+	var base := destination.get_file().get_basename()
+	var library = viewport.texture_library
+	var images := {}
+	var written := 0
+	for id in library.ids():
+		var reference := str(library.definition(id).get("base", ""))
+		var texture: Texture2D = library.texture(id)
+		# A texture whose image was not found has nothing to paint over.
+		if texture == null or library.issues.has(reference) or library.issues.has(id):
+			continue
+		var image_name := ("%s_%s.png" % [base, id]).validate_filename()
+		if texture.get_image().save_png(folder.path_join(image_name)) == OK:
+			images[id] = image_name
+			written += 1
+	var result := ObjExport.build(viewport.shape_data, func(id: String) -> Vector2: return library.uv_size(id), base + ".mtl", images, current_path.get_file())
+	for entry in [[destination, result.obj], [folder.path_join(base + ".mtl"), result.mtl]]:
+		var file := FileAccess.open(entry[0], FileAccess.WRITE)
+		if file == null:
+			notify("Could not write %s." % entry[0].get_file(), "error")
+			return false
+		file.store_string(entry[1])
+		file.close()
+	notify("Exported %d elements (%d faces) to %s, with %s and %d texture image%s." % [result.elements, result.faces, destination.get_file(), base + ".mtl", written, "" if written == 1 else "s"])
+	return true
+
+
 ## Gives a file dialog made in code the look and size of the app's own.
 func style_file_dialog(picker: FileDialog) -> void:
 	picker.theme = theme
